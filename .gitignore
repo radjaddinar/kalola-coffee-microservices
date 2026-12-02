@@ -1,0 +1,12 @@
+.env
+.run/
+__pycache__/
+*.pyc
+*.db
+.pytest_cache/
+.coverage*
+htmlcov/
+coverage.xml
+*.egg-info/
+build/
+reports/

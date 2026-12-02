@@ -1,0 +1,146 @@
+openapi: 3.0.3
+info:
+  title: Kalola Coffee - API Gateway (BFF)
+  version: 1.0.0
+  description: |
+    Satu-satunya pintu masuk publik. Autentikasi JWT (Bearer) dilakukan di sini;
+    identitas diteruskan ke layanan internal sebagai X-User-Id / X-User-Role.
+    Endpoint komposit: /home-summary dan /orders/{order_id}/tracking.
+servers: [{url: "http://localhost:8080"}]
+security: [{bearerAuth: []}]
+paths:
+  /api/v1/auth/token:
+    post:
+      summary: Tukar username/password akun demo dengan JWT
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username, password]
+              properties: {username: {type: string}, password: {type: string, format: password}}
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  access_token: {type: string}
+                  token_type: {type: string, example: Bearer}
+                  expires_in: {type: integer}
+                  role: {type: string}
+        "401": {$ref: "#/components/responses/Error"}
+  /api/v1/menu:
+    get:
+      summary: Daftar menu (publik) -> Catalog
+      security: []
+      parameters: [{name: category, in: query, schema: {type: string}}]
+      responses: {"200": {description: OK}, "503": {$ref: "#/components/responses/Error"}}
+    post:
+      summary: Tambah menu (admin) -> Catalog
+      responses: {"201": {description: Dibuat}, "401": {$ref: "#/components/responses/Error"}, "403": {$ref: "#/components/responses/Error"}}
+  /api/v1/categories:
+    get:
+      summary: Daftar kategori (publik) -> Catalog
+      security: []
+      responses: {"200": {description: OK}}
+  /api/v1/menu/{menu_id}:
+    parameters: [{name: menu_id, in: path, required: true, schema: {type: string}}]
+    get:
+      summary: Detail menu (publik) -> Catalog
+      security: []
+      responses: {"200": {description: OK}, "404": {$ref: "#/components/responses/Error"}}
+    patch:
+      summary: Ubah menu (admin) -> Catalog
+      responses: {"200": {description: OK}, "403": {$ref: "#/components/responses/Error"}}
+  /api/v1/orders:
+    post:
+      summary: Buat pesanan -> Order (Saga). Tidak di-retry oleh gateway.
+      responses:
+        "201": {description: CONFIRMED atau CANCELLED}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "409": {description: Item tidak tersedia}
+        "503": {$ref: "#/components/responses/Error"}
+    get:
+      summary: Pesanan milik pengguna -> Order
+      responses: {"200": {description: OK}}
+  /api/v1/orders/{order_id}:
+    parameters: [{name: order_id, in: path, required: true, schema: {type: string}}]
+    get:
+      summary: Detail pesanan -> Order
+      responses: {"200": {description: OK}, "404": {$ref: "#/components/responses/Error"}}
+  /api/v1/orders/{order_id}/cancel:
+    parameters: [{name: order_id, in: path, required: true, schema: {type: string}}]
+    post:
+      summary: Batalkan pesanan CONFIRMED -> Order (refund + stok kembali)
+      responses: {"200": {description: OK}, "409": {$ref: "#/components/responses/Error"}}
+  /api/v1/orders/{order_id}/tracking:
+    parameters: [{name: order_id, in: path, required: true, schema: {type: string}}]
+    get:
+      summary: "KOMPOSIT: pesanan (Order) + pembayaran (Payment) + notifikasi (Notification)"
+      responses:
+        "200":
+          description: OK; bagian yang layanannya mati dicantumkan di degraded
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  order: {type: object}
+                  payment: {type: object, nullable: true}
+                  notifications: {type: array, items: {type: object}}
+                  degraded: {type: object, additionalProperties: {type: string}}
+        "404": {$ref: "#/components/responses/Error"}
+        "503": {$ref: "#/components/responses/Error"}
+  /api/v1/recommendations:
+    get:
+      summary: Rekomendasi -> AI Recommendation
+      parameters:
+        - {name: menu_id, in: query, schema: {type: string}}
+        - {name: category, in: query, schema: {type: string}}
+        - {name: limit, in: query, schema: {type: integer}}
+      responses: {"200": {description: OK}, "503": {$ref: "#/components/responses/Error"}}
+  /api/v1/home-summary:
+    get:
+      summary: "KOMPOSIT: menu per kategori (Catalog) + rekomendasi tersedia (AI + Catalog) + pesanan terakhir (Order)"
+      description: Publik; bila token disertakan, last_order diisi. Bila AI mati, rekomendasi memakai fallback.
+      security: [{}, {bearerAuth: []}]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  menu_by_category: {type: object, additionalProperties: {type: array, items: {type: object}}}
+                  recommendations: {type: array, items: {type: object}}
+                  recommendation_source: {type: string, example: model v1}
+                  last_order: {type: object, nullable: true}
+                  degraded: {type: object, additionalProperties: {type: string}}
+  /api/v1/system/health:
+    get:
+      summary: Status kesehatan semua layanan dan circuit breaker (admin)
+      responses: {"200": {description: OK}, "403": {$ref: "#/components/responses/Error"}}
+components:
+  securitySchemes:
+    bearerAuth: {type: http, scheme: bearer, bearerFormat: JWT}
+  schemas:
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            code: {type: string}
+            message: {type: string}
+            trace_id: {type: string}
+  responses:
+    Error:
+      description: Galat dengan format seragam
+      content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}

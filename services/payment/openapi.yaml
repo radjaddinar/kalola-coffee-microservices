@@ -1,0 +1,88 @@
+openapi: 3.0.3
+info:
+  title: Kalola Coffee - Payment Service (SIMULASI)
+  version: 1.0.0
+  description: |
+    Simulasi pembayaran; tidak memproses uang sungguhan. Idempoten per order_id.
+    Event: PaymentSucceeded, PaymentFailed, PaymentRefunded.
+servers: [{url: "http://payment:5003"}]
+security: [{internalToken: []}]
+paths:
+  /payments/v1/payments:
+    post:
+      summary: Buat pembayaran simulasi
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [order_id, amount]
+              properties:
+                order_id: {type: string}
+                amount: {type: integer, minimum: 1}
+                method: {type: string, default: SIMULATED}
+                simulate: {type: string, enum: [success, fail], default: success}
+      responses:
+        "201": {description: Dibuat (SUCCESS atau FAILED), content: {application/json: {schema: {$ref: "#/components/schemas/Payment"}}}}
+        "200": {description: Pembayaran untuk order_id ini sudah ada (retry), content: {application/json: {schema: {$ref: "#/components/schemas/Payment"}}}}
+        "400": {$ref: "#/components/responses/Error"}
+    get:
+      summary: Cari pembayaran berdasarkan order_id
+      parameters: [{name: order_id, in: query, required: true, schema: {type: string}}]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: {type: object, properties: {items: {type: array, items: {$ref: "#/components/schemas/Payment"}}}}
+        "400": {$ref: "#/components/responses/Error"}
+  /payments/v1/payments/{payment_id}:
+    parameters: [{$ref: "#/components/parameters/PaymentId"}]
+    get:
+      summary: Detail pembayaran
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/Payment"}}}}
+        "404": {$ref: "#/components/responses/Error"}
+  /payments/v1/payments/{payment_id}/refund:
+    parameters: [{$ref: "#/components/parameters/PaymentId"}]
+    post:
+      summary: "Compensating transaction: pengembalian dana simulasi (idempoten)"
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, properties: {reason: {type: string}}}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/Payment"}}}}
+        "404": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
+components:
+  securitySchemes:
+    internalToken: {type: apiKey, in: header, name: X-Internal-Token}
+  parameters:
+    PaymentId: {name: payment_id, in: path, required: true, schema: {type: string}}
+  schemas:
+    Payment:
+      type: object
+      properties:
+        payment_id: {type: string}
+        order_id: {type: string}
+        amount: {type: integer}
+        method: {type: string}
+        status: {type: string, enum: [SUCCESS, FAILED, REFUNDED]}
+        reason: {type: string, nullable: true, example: SIMULATED_DECLINE}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            code: {type: string}
+            message: {type: string}
+            trace_id: {type: string}
+  responses:
+    Error:
+      description: Galat dengan format seragam
+      content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}

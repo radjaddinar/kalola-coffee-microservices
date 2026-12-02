@@ -1,0 +1,136 @@
+openapi: 3.0.3
+info:
+  title: Kalola Coffee - Order Service
+  version: 1.0.0
+  description: |
+    Pemilik data pesanan dan orkestrator Saga (Catalog -> Payment -> Catalog).
+    Identitas pemanggil dibaca dari X-User-Id / X-User-Role yang diisi gateway.
+    Event yang diterbitkan (lewat outbox): OrderCreated, OrderConfirmed, OrderCancelled.
+servers: [{url: "http://order:5002"}]
+security: [{internalToken: []}]
+paths:
+  /orders/v1/orders:
+    parameters: [{$ref: "#/components/parameters/UserId"}, {$ref: "#/components/parameters/UserRole"}]
+    post:
+      summary: Buat pesanan dan jalankan Saga
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [items]
+              properties:
+                items:
+                  type: array
+                  minItems: 1
+                  maxItems: 20
+                  items:
+                    type: object
+                    required: [menu_id, quantity]
+                    properties:
+                      menu_id: {type: string, example: M-001}
+                      quantity: {type: integer, minimum: 1, maximum: 20}
+                customer_note: {type: string, maxLength: 200, example: less sugar}
+                payment:
+                  type: object
+                  properties:
+                    method: {type: string, default: SIMULATED}
+                    simulate: {type: string, enum: [success, fail], default: success}
+      responses:
+        "201":
+          description: Saga selesai. status CONFIRMED, atau CANCELLED bila pembayaran gagal/tidak tersedia (kompensasi sudah dijalankan).
+          content: {application/json: {schema: {$ref: "#/components/schemas/Order"}}}
+        "400": {$ref: "#/components/responses/Error"}
+        "409":
+          description: Item tidak tersedia / stok kurang; pesanan dicatat CANCELLED
+          content: {application/json: {schema: {$ref: "#/components/schemas/SagaError"}}}
+        "503":
+          description: Catalog tidak dapat dihubungi; pesanan dicatat CANCELLED
+          content: {application/json: {schema: {$ref: "#/components/schemas/SagaError"}}}
+    get:
+      summary: Daftar pesanan milik pengguna (admin boleh memfilter customer_id)
+      parameters:
+        - {name: customer_id, in: query, schema: {type: string}}
+        - {name: limit, in: query, schema: {type: integer, default: 20, maximum: 100}}
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: {type: object, properties: {items: {type: array, items: {$ref: "#/components/schemas/Order"}}}}
+  /orders/v1/orders/{order_id}:
+    parameters: [{$ref: "#/components/parameters/OrderId"}, {$ref: "#/components/parameters/UserId"},
+                 {$ref: "#/components/parameters/UserRole"}]
+    get:
+      summary: Detail pesanan beserta riwayat status
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/Order"}}}}
+        "404": {$ref: "#/components/responses/Error"}
+  /orders/v1/orders/{order_id}/cancel:
+    parameters: [{$ref: "#/components/parameters/OrderId"}, {$ref: "#/components/parameters/UserId"},
+                 {$ref: "#/components/parameters/UserRole"}]
+    post:
+      summary: Batalkan pesanan CONFIRMED (kompensasi refund + kembalikan stok)
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/Order"}}}}
+        "404": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
+components:
+  securitySchemes:
+    internalToken: {type: apiKey, in: header, name: X-Internal-Token}
+  parameters:
+    OrderId: {name: order_id, in: path, required: true, schema: {type: string}, example: ORD-1A2B3C4D}
+    UserId: {name: X-User-Id, in: header, required: false, schema: {type: string}}
+    UserRole: {name: X-User-Role, in: header, required: false, schema: {type: string, enum: [customer, admin]}}
+  schemas:
+    Order:
+      type: object
+      properties:
+        order_id: {type: string}
+        customer_id: {type: string}
+        status: {type: string, enum: [PENDING, STOCK_RESERVED, PAYMENT_PENDING, CONFIRMED, CANCELLED]}
+        total: {type: integer, nullable: true}
+        customer_note: {type: string}
+        reservation_id: {type: string, nullable: true}
+        payment_id: {type: string, nullable: true}
+        failure_reason: {type: string, nullable: true, example: "PAYMENT_FAILED:SIMULATED_DECLINE"}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              menu_id: {type: string}
+              name: {type: string, nullable: true}
+              quantity: {type: integer}
+              unit_price: {type: integer, nullable: true}
+        history:
+          type: array
+          items:
+            type: object
+            properties:
+              status: {type: string}
+              note: {type: string, nullable: true}
+              at: {type: string, format: date-time}
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            code: {type: string}
+            message: {type: string}
+            trace_id: {type: string}
+            details: {type: object}
+    SagaError:
+      allOf:
+        - $ref: "#/components/schemas/Error"
+        - type: object
+          properties:
+            order: {$ref: "#/components/schemas/Order"}
+  responses:
+    Error:
+      description: Galat dengan format seragam
+      content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}

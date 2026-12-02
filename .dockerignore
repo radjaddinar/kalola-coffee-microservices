@@ -1,0 +1,10 @@
+.git
+.run
+.env
+**/__pycache__
+**/*.db
+**/.pytest_cache
+**/tests
+htmlcov
+.coverage*
+docs

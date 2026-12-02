@@ -1,0 +1,35 @@
+openapi: 3.0.3
+info:
+  title: Kalola Coffee - Notification Service
+  version: 1.0.0
+  description: |
+    Mengonsumsi stream Redis "kalola.events" (consumer group "notification") dan
+    menulis notifikasi simulasi. Skema event ada di docs/events.md.
+servers: [{url: "http://notification:5004"}]
+security: [{internalToken: []}]
+paths:
+  /notifications/v1/notifications:
+    get:
+      summary: Notifikasi untuk satu pesanan
+      parameters: [{name: order_id, in: query, required: true, schema: {type: string}}]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        event_type: {type: string}
+                        message: {type: string}
+                        created_at: {type: string, format: date-time}
+        "400":
+          description: order_id kosong
+components:
+  securitySchemes:
+    internalToken: {type: apiKey, in: header, name: X-Internal-Token}

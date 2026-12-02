@@ -1,0 +1,291 @@
+{
+ "model_version": "v1",
+ "trained_at": "2026-12-02T11:37:45+00:00",
+ "method": "popularity + association rules (confidence x lift)",
+ "training_data": {
+  "source": "sample_orders.csv",
+  "orders": 600,
+  "synthetic": true
+ },
+ "params": {
+  "min_pair_count": 5
+ },
+ "evaluation": {
+  "k": 3,
+  "trials": 51,
+  "hit_rate": 0.471,
+  "baseline_popularity_hit_rate": 0.294
+ },
+ "items": {
+  "M-004": {
+   "name": "Iced Hazelnut Latte",
+   "category": "Coffee Series"
+  },
+  "M-015": {
+   "name": "Special Gyu-don",
+   "category": "Beef Series"
+  },
+  "M-025": {
+   "name": "Peach Tea",
+   "category": "Tea Series"
+  },
+  "M-018": {
+   "name": "Kalola Platter",
+   "category": "Snack"
+  },
+  "M-002": {
+   "name": "Iced Brown Sugar Latte",
+   "category": "Coffee Series"
+  },
+  "M-010": {
+   "name": "Chicken Sambal Matah",
+   "category": "Chicken Series"
+  },
+  "M-027": {
+   "name": "Lychee Tea",
+   "category": "Tea Series"
+  },
+  "M-009": {
+   "name": "Iced Milk Latte",
+   "category": "Coffee Series"
+  },
+  "M-012": {
+   "name": "Chicken Honey Garlic",
+   "category": "Chicken Series"
+  },
+  "M-019": {
+   "name": "French Fries",
+   "category": "Snack"
+  },
+  "M-020": {
+   "name": "Mr. Bean Salted Caramel",
+   "category": "Mr. Bean"
+  },
+  "M-003": {
+   "name": "Iced Coconut Sugar Latte",
+   "category": "Coffee Series"
+  },
+  "M-017": {
+   "name": "Tahu Cabe Garam",
+   "category": "Snack"
+  },
+  "M-026": {
+   "name": "Lemon Tea",
+   "category": "Tea Series"
+  },
+  "M-022": {
+   "name": "Mr. Bean Matcha",
+   "category": "Mr. Bean"
+  },
+  "M-006": {
+   "name": "Iced Butterscotch Latte",
+   "category": "Coffee Series"
+  },
+  "M-005": {
+   "name": "Iced Matcha Bold",
+   "category": "Coffee Series"
+  },
+  "M-007": {
+   "name": "Iced Black",
+   "category": "Coffee Series"
+  },
+  "M-014": {
+   "name": "Spicy Gyu-don",
+   "category": "Beef Series"
+  },
+  "M-028": {
+   "name": "Strawberry Tea",
+   "category": "Tea Series"
+  },
+  "M-001": {
+   "name": "Iced Creamy Milk Macchiato",
+   "category": "Coffee Series"
+  },
+  "M-008": {
+   "name": "Iced Vanilla Latte",
+   "category": "Coffee Series"
+  },
+  "M-024": {
+   "name": "Mr. Bean Biscoff",
+   "category": "Mr. Bean"
+  },
+  "M-016": {
+   "name": "Rascal Chicken Mayo",
+   "category": "Snack"
+  },
+  "M-011": {
+   "name": "Chicken Butter Milk",
+   "category": "Chicken Series"
+  },
+  "M-023": {
+   "name": "Mr. Bean Vanilla",
+   "category": "Mr. Bean"
+  },
+  "M-021": {
+   "name": "Mr. Bean Red Velvet",
+   "category": "Mr. Bean"
+  },
+  "M-013": {
+   "name": "Oriental Spicy Chicken",
+   "category": "Chicken Series"
+  }
+ },
+ "popularity": {
+  "M-002": 0.1083,
+  "M-009": 0.1,
+  "M-019": 0.09,
+  "M-001": 0.0783,
+  "M-007": 0.0733,
+  "M-026": 0.07,
+  "M-005": 0.0683,
+  "M-016": 0.0667,
+  "M-004": 0.06,
+  "M-012": 0.055,
+  "M-017": 0.055,
+  "M-003": 0.055,
+  "M-010": 0.0533,
+  "M-006": 0.0533,
+  "M-027": 0.0517,
+  "M-008": 0.05,
+  "M-022": 0.0483,
+  "M-014": 0.045,
+  "M-025": 0.04,
+  "M-015": 0.0383,
+  "M-011": 0.0383,
+  "M-020": 0.035,
+  "M-013": 0.035,
+  "M-021": 0.03,
+  "M-018": 0.0233,
+  "M-024": 0.0233,
+  "M-023": 0.0183,
+  "M-028": 0.0133
+ },
+ "associations": {
+  "M-015": {
+   "M-025": {
+    "count": 9,
+    "confidence": 0.391,
+    "lift": 9.78
+   }
+  },
+  "M-025": {
+   "M-015": {
+    "count": 9,
+    "confidence": 0.375,
+    "lift": 9.78
+   }
+  },
+  "M-010": {
+   "M-027": {
+    "count": 13,
+    "confidence": 0.406,
+    "lift": 7.86
+   }
+  },
+  "M-027": {
+   "M-010": {
+    "count": 13,
+    "confidence": 0.419,
+    "lift": 7.86
+   }
+  },
+  "M-009": {
+   "M-012": {
+    "count": 11,
+    "confidence": 0.183,
+    "lift": 3.33
+   },
+   "M-005": {
+    "count": 6,
+    "confidence": 0.1,
+    "lift": 1.46
+   }
+  },
+  "M-012": {
+   "M-009": {
+    "count": 11,
+    "confidence": 0.333,
+    "lift": 3.33
+   }
+  },
+  "M-002": {
+   "M-019": {
+    "count": 15,
+    "confidence": 0.231,
+    "lift": 2.56
+   }
+  },
+  "M-019": {
+   "M-002": {
+    "count": 15,
+    "confidence": 0.278,
+    "lift": 2.56
+   }
+  },
+  "M-014": {
+   "M-026": {
+    "count": 16,
+    "confidence": 0.593,
+    "lift": 8.47
+   }
+  },
+  "M-026": {
+   "M-014": {
+    "count": 16,
+    "confidence": 0.381,
+    "lift": 8.47
+   },
+   "M-007": {
+    "count": 6,
+    "confidence": 0.143,
+    "lift": 1.95
+   }
+  },
+  "M-005": {
+   "M-009": {
+    "count": 6,
+    "confidence": 0.146,
+    "lift": 1.46
+   }
+  },
+  "M-001": {
+   "M-016": {
+    "count": 11,
+    "confidence": 0.234,
+    "lift": 3.51
+   }
+  },
+  "M-016": {
+   "M-001": {
+    "count": 11,
+    "confidence": 0.275,
+    "lift": 3.51
+   }
+  },
+  "M-007": {
+   "M-017": {
+    "count": 11,
+    "confidence": 0.25,
+    "lift": 4.55
+   },
+   "M-026": {
+    "count": 6,
+    "confidence": 0.136,
+    "lift": 1.95
+   }
+  },
+  "M-017": {
+   "M-007": {
+    "count": 11,
+    "confidence": 0.333,
+    "lift": 4.55
+   }
+  }
+ },
+ "limitations": [
+  "Dilatih pada data pesanan sintetis, bukan data penjualan Kalola.",
+  "Tidak personal: tidak memakai riwayat atau preferensi pelanggan.",
+  "Tidak mengetahui stok; ketersediaan disaring oleh gateway lewat Catalog.",
+  "Menu baru tidak punya data asosiasi (cold start) dan jatuh ke popularitas."
+ ]
+}

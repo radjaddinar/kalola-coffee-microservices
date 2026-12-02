@@ -1,0 +1,61 @@
+openapi: 3.0.3
+info:
+  title: Kalola Coffee - AI Recommendation Service
+  version: 1.0.0
+  description: |
+    Rekomendasi menu dari model statistik berversi (popularitas + aturan asosiasi).
+    Model dimuat dari berkas models/recommender-<versi>.json. Lihat GET /model
+    untuk metrik evaluasi dan keterbatasan.
+servers: [{url: "http://recommendation:5005"}]
+security: [{internalToken: []}]
+paths:
+  /recommendations/v1/menu:
+    get:
+      summary: Rekomendasi menu
+      parameters:
+        - {name: menu_id, in: query, schema: {type: string}, description: "Item jangkar; strategi association"}
+        - {name: category, in: query, schema: {type: string}}
+        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 10, default: 5}}
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  model_version: {type: string, example: v1}
+                  strategy: {type: string, enum: [association, popularity, popularity_fallback]}
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        menu_id: {type: string}
+                        name: {type: string}
+                        category: {type: string}
+                        score: {type: number}
+                        reason: {type: string, example: "Sering dipesan bersama Spicy Gyu-don (confidence 0.59, lift 8.5)"}
+        "400":
+          description: limit tidak valid
+  /recommendations/v1/model:
+    get:
+      summary: Metadata, evaluasi, dan keterbatasan model
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  model_version: {type: string}
+                  trained_at: {type: string}
+                  method: {type: string}
+                  training_data: {type: object}
+                  params: {type: object}
+                  evaluation: {type: object}
+                  limitations: {type: array, items: {type: string}}
+components:
+  securitySchemes:
+    internalToken: {type: apiKey, in: header, name: X-Internal-Token}

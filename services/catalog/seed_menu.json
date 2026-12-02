@@ -1,0 +1,33 @@
+{
+  "_catatan": "Nama menu diambil dari screenshot menu Kalola Space di layanan pesan antar. HARGA DAN STOK ADALAH DATA CONTOH untuk prototipe dan belum diverifikasi; perbarui sebelum dipakai di luar tugas kuliah.",
+  "items": [
+    {"id": "M-001", "name": "Iced Creamy Milk Macchiato", "category": "Coffee Series", "price": 28000, "stock": 40},
+    {"id": "M-002", "name": "Iced Brown Sugar Latte", "category": "Coffee Series", "price": 25000, "stock": 40},
+    {"id": "M-003", "name": "Iced Coconut Sugar Latte", "category": "Coffee Series", "price": 25000, "stock": 30},
+    {"id": "M-004", "name": "Iced Hazelnut Latte", "category": "Coffee Series", "price": 27000, "stock": 30},
+    {"id": "M-005", "name": "Iced Matcha Bold", "category": "Coffee Series", "price": 28000, "stock": 25},
+    {"id": "M-006", "name": "Iced Butterscotch Latte", "category": "Coffee Series", "price": 27000, "stock": 25},
+    {"id": "M-007", "name": "Iced Black", "category": "Coffee Series", "price": 20000, "stock": 50},
+    {"id": "M-008", "name": "Iced Vanilla Latte", "category": "Coffee Series", "price": 26000, "stock": 30},
+    {"id": "M-009", "name": "Iced Milk Latte", "category": "Coffee Series", "price": 24000, "stock": 40},
+    {"id": "M-010", "name": "Chicken Sambal Matah", "category": "Chicken Series", "price": 32000, "stock": 20},
+    {"id": "M-011", "name": "Chicken Butter Milk", "category": "Chicken Series", "price": 33000, "stock": 20},
+    {"id": "M-012", "name": "Chicken Honey Garlic", "category": "Chicken Series", "price": 33000, "stock": 20},
+    {"id": "M-013", "name": "Oriental Spicy Chicken", "category": "Chicken Series", "price": 32000, "stock": 20},
+    {"id": "M-014", "name": "Spicy Gyu-don", "category": "Beef Series", "price": 40000, "stock": 15},
+    {"id": "M-015", "name": "Special Gyu-don", "category": "Beef Series", "price": 42000, "stock": 15},
+    {"id": "M-016", "name": "Rascal Chicken Mayo", "category": "Snack", "price": 25000, "stock": 25},
+    {"id": "M-017", "name": "Tahu Cabe Garam", "category": "Snack", "price": 18000, "stock": 25},
+    {"id": "M-018", "name": "Kalola Platter", "category": "Snack", "price": 35000, "stock": 15},
+    {"id": "M-019", "name": "French Fries", "category": "Snack", "price": 20000, "stock": 40},
+    {"id": "M-020", "name": "Mr. Bean Salted Caramel", "category": "Mr. Bean", "price": 25000, "stock": 25},
+    {"id": "M-021", "name": "Mr. Bean Red Velvet", "category": "Mr. Bean", "price": 25000, "stock": 25},
+    {"id": "M-022", "name": "Mr. Bean Matcha", "category": "Mr. Bean", "price": 25000, "stock": 25},
+    {"id": "M-023", "name": "Mr. Bean Vanilla", "category": "Mr. Bean", "price": 24000, "stock": 25},
+    {"id": "M-024", "name": "Mr. Bean Biscoff", "category": "Mr. Bean", "price": 27000, "stock": 20},
+    {"id": "M-025", "name": "Peach Tea", "category": "Tea Series", "price": 18000, "stock": 40},
+    {"id": "M-026", "name": "Lemon Tea", "category": "Tea Series", "price": 18000, "stock": 40},
+    {"id": "M-027", "name": "Lychee Tea", "category": "Tea Series", "price": 20000, "stock": 30},
+    {"id": "M-028", "name": "Strawberry Tea", "category": "Tea Series", "price": 20000, "stock": 30}
+  ]
+}

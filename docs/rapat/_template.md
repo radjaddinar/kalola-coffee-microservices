@@ -1,0 +1,9 @@
+# Rapat <tanggal> (Hari ke-…)
+Hadir: A / B / C · Durasi: 15 menit · Notulis: …
+
+| Topik | Keputusan | Pemilik | Tenggat |
+|---|---|---|---|
+| | | | |
+
+Hambatan: …
+ADR baru/diubah: …

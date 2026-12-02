@@ -1,0 +1,99 @@
+# Kalola Coffee - prototipe microservices
+# Jalankan:  cp .env.example .env   (sekali, lalu isi rahasia)
+#            docker compose up --build
+# Satu-satunya port yang dibuka ke host adalah gateway (8080).
+
+# Least privilege: TIDAK memakai env_file untuk semua layanan. Setiap layanan
+# hanya menerima variabel yang ia butuhkan (JWT_SECRET & akun demo hanya ke gateway).
+x-service: &service
+  restart: unless-stopped
+  environment: &common-env
+    REDIS_URL: redis://redis:6379/0
+    INTERNAL_TOKEN: ${INTERNAL_TOKEN:?INTERNAL_TOKEN wajib diisi di .env}
+    LOG_LEVEL: ${LOG_LEVEL:-INFO}
+  networks: [internal]
+
+services:
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes: [redis-data:/data]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks: [internal]
+
+  catalog:
+    <<: *service
+    build: { context: ., dockerfile: services/catalog/Dockerfile }
+    volumes: [catalog-data:/app/data]
+
+  payment:
+    <<: *service
+    build: { context: ., dockerfile: services/payment/Dockerfile }
+    environment:
+      <<: *common-env
+      PAYMENT_MAX_AMOUNT: ${PAYMENT_MAX_AMOUNT:-1000000}
+      PAYMENT_DELAY_MS: ${PAYMENT_DELAY_MS:-0}
+    volumes: [payment-data:/app/data]
+    depends_on:
+      redis: { condition: service_healthy }
+
+  order:
+    <<: *service
+    build: { context: ., dockerfile: services/order/Dockerfile }
+    environment:
+      <<: *common-env
+      START_WORKERS: "1"
+      CATALOG_URL: http://catalog:5001
+      PAYMENT_URL: http://payment:5003
+    volumes: [order-data:/app/data]
+    depends_on:
+      redis: { condition: service_healthy }
+      catalog: { condition: service_started }
+      payment: { condition: service_started }
+
+  notification:
+    <<: *service
+    build: { context: ., dockerfile: services/notification/Dockerfile }
+    environment:
+      <<: *common-env
+      START_WORKERS: "1"
+    volumes: [notification-data:/app/data]
+    depends_on:
+      redis: { condition: service_healthy }
+
+  recommendation:
+    <<: *service
+    build: { context: ., dockerfile: services/recommendation/Dockerfile }
+    environment:
+      <<: *common-env
+      MODEL_PATH: /app/models/recommender-${MODEL_VERSION:-v1}.json
+
+  gateway:
+    <<: *service
+    build: { context: ., dockerfile: gateway/Dockerfile }
+    environment:
+      <<: *common-env
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET wajib diisi di .env}
+      JWT_TTL_SECONDS: ${JWT_TTL_SECONDS:-3600}
+      DEMO_USERS: ${DEMO_USERS:?DEMO_USERS wajib diisi di .env}
+      CATALOG_URL: http://catalog:5001
+      ORDER_URL: http://order:5002
+      PAYMENT_URL: http://payment:5003
+      NOTIFICATION_URL: http://notification:5004
+      RECOMMENDATION_URL: http://recommendation:5005
+    ports: ["8080:8080"]
+    depends_on: [catalog, order, payment, notification, recommendation]
+
+networks:
+  internal: {}
+
+volumes:
+  redis-data: {}
+  catalog-data: {}
+  order-data: {}
+  payment-data: {}
+  notification-data: {}

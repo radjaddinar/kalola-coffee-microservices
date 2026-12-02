@@ -1,0 +1,187 @@
+openapi: 3.0.3
+info:
+  title: Kalola Coffee - Catalog Service
+  version: 1.0.0
+  description: |
+    Pemilik data menu, harga, stok, dan reservasi stok. Hanya dipanggil dari
+    jaringan internal (header X-Internal-Token). Perubahan katalog butuh
+    X-User-Role=admin yang diisi gateway dari token JWT.
+    Kebijakan versi: perubahan tidak kompatibel -> jalur /catalog/v2; v1 tetap
+    dilayani minimal satu rilis setelah v2 dirilis (deprecation).
+servers: [{url: "http://catalog:5001"}]
+security: [{internalToken: []}]
+paths:
+  /catalog/v1/menu:
+    get:
+      summary: Daftar menu
+      parameters:
+        - {name: category, in: query, schema: {type: string}, example: Coffee Series}
+        - {name: available, in: query, schema: {type: string, enum: ["true"]}}
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items: {type: array, items: {$ref: "#/components/schemas/MenuItem"}}
+                  count: {type: integer}
+    post:
+      summary: Tambah menu (admin)
+      parameters: [{$ref: "#/components/parameters/UserRole"}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, category, price]
+              properties:
+                menu_id: {type: string}
+                name: {type: string}
+                category: {type: string}
+                price: {type: integer, minimum: 0}
+                stock: {type: integer, minimum: 0, default: 0}
+      responses:
+        "201": {description: Dibuat, content: {application/json: {schema: {$ref: "#/components/schemas/MenuItem"}}}}
+        "400": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
+  /catalog/v1/categories:
+    get:
+      summary: Daftar kategori dan jumlah item
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  categories:
+                    type: array
+                    items: {type: object, properties: {name: {type: string}, item_count: {type: integer}}}
+  /catalog/v1/menu/{menu_id}:
+    parameters: [{$ref: "#/components/parameters/MenuId"}]
+    get:
+      summary: Detail menu
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/MenuItem"}}}}
+        "404": {$ref: "#/components/responses/Error"}
+    patch:
+      summary: Ubah harga/stok/ketersediaan (admin). Field lain diabaikan (tolerant reader).
+      parameters: [{$ref: "#/components/parameters/UserRole"}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: {type: string}
+                price: {type: integer, minimum: 0}
+                stock: {type: integer, minimum: 0}
+                available: {type: boolean}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/MenuItem"}}}}
+        "400": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+  /catalog/v1/reservations:
+    post:
+      summary: "Saga langkah 1: validasi item dan reservasi stok (idempoten per order_id)"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [order_id, items]
+              properties:
+                order_id: {type: string, example: ORD-1A2B3C4D}
+                items:
+                  type: array
+                  minItems: 1
+                  items: {$ref: "#/components/schemas/OrderLine"}
+      responses:
+        "201": {description: Reservasi dibuat, content: {application/json: {schema: {$ref: "#/components/schemas/Reservation"}}}}
+        "200": {description: Reservasi untuk order_id ini sudah ada (retry), content: {application/json: {schema: {$ref: "#/components/schemas/Reservation"}}}}
+        "400": {$ref: "#/components/responses/Error"}
+        "409": {description: "Ada item tidak ditemukan, tidak tersedia, atau stok kurang (seluruh pesanan ditolak)", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+  /catalog/v1/reservations/{reservation_id}:
+    parameters: [{$ref: "#/components/parameters/ReservationId"}]
+    get:
+      summary: Detail reservasi
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/Reservation"}}}}
+        "404": {$ref: "#/components/responses/Error"}
+  /catalog/v1/reservations/{reservation_id}/commit:
+    parameters: [{$ref: "#/components/parameters/ReservationId"}]
+    post:
+      summary: "Saga langkah 3: kunci reservasi setelah pembayaran berhasil"
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/Reservation"}}}}
+        "404": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
+  /catalog/v1/reservations/{reservation_id}/release:
+    parameters: [{$ref: "#/components/parameters/ReservationId"}]
+    post:
+      summary: "Compensating transaction: lepas reservasi dan kembalikan stok (idempoten)"
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/Reservation"}}}}
+        "404": {$ref: "#/components/responses/Error"}
+components:
+  securitySchemes:
+    internalToken: {type: apiKey, in: header, name: X-Internal-Token}
+  parameters:
+    MenuId: {name: menu_id, in: path, required: true, schema: {type: string}, example: M-001}
+    ReservationId: {name: reservation_id, in: path, required: true, schema: {type: string}}
+    UserRole: {name: X-User-Role, in: header, required: true, schema: {type: string, enum: [admin]}}
+  schemas:
+    MenuItem:
+      type: object
+      properties:
+        menu_id: {type: string, example: M-001}
+        name: {type: string, example: Iced Creamy Milk Macchiato}
+        category: {type: string, example: Coffee Series}
+        price: {type: integer, description: Rupiah (harga contoh), example: 28000}
+        stock: {type: integer}
+        available: {type: boolean}
+    OrderLine:
+      type: object
+      required: [menu_id, quantity]
+      properties:
+        menu_id: {type: string}
+        quantity: {type: integer, minimum: 1}
+    Reservation:
+      type: object
+      properties:
+        reservation_id: {type: string}
+        order_id: {type: string}
+        status: {type: string, enum: [RESERVED, COMMITTED, RELEASED]}
+        total: {type: integer}
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              menu_id: {type: string}
+              name: {type: string}
+              quantity: {type: integer}
+              unit_price: {type: integer}
+              subtotal: {type: integer}
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            code: {type: string}
+            message: {type: string}
+            trace_id: {type: string}
+            details: {type: object}
+  responses:
+    Error:
+      description: Galat dengan format seragam
+      content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
