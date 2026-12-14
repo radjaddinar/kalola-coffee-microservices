@@ -17,8 +17,9 @@ class Clock:
 
 
 class FakeResp:
-    def __init__(self, status):
+    def __init__(self, status, headers=None):
         self.status_code = status
+        self.headers = headers or {}
 
 
 class FakeSession:
@@ -31,6 +32,8 @@ class FakeSession:
         o = self.outcomes.pop(0)
         if isinstance(o, Exception):
             raise o
+        if isinstance(o, tuple):
+            return FakeResp(*o)
         return FakeResp(o)
 
 
@@ -212,3 +215,13 @@ def test_redis_event_bus_roundtrip():
     assert [m[1]["event_id"] for m in msgs] == [ev["event_id"]]
     bus.ack("g", msgs[0][0])
     assert bus.ping()
+
+
+def test_dependency_503_does_not_trip_breaker():
+    """503 karena layanan HULU mati diteruskan, tanpa retry & tanpa membuka breaker (temuan chaos)."""
+    dep = (503, {"X-Dependency-Unavailable": "catalog"})
+    c, s, _ = make_client([dep] * 5, retries=2,
+                          breaker=CircuitBreaker("svc", failure_threshold=2, reset_timeout=60))
+    for _ in range(5):
+        assert c.post("/orders").status_code == 503
+    assert len(s.calls) == 5 and c.breaker.state == "CLOSED"

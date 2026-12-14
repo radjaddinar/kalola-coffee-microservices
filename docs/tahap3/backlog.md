@@ -20,3 +20,10 @@ Umpan balik dosen Checkpoint 2 belum diterima, sehingga backlog disusun dari tem
 | GET /api/v1/menu (300, 10 klien) | 25,7 · 25,5 · 21,9 | 25,8 · 27,0 · 26,2 | 31,3 · 31,8 · 25,6 | 35,4 · 31,8 · 32,2 |
 
 Endpoint baca tidak berubah (sesuai dugaan: WAL hanya membantu saat ada penulisan bersamaan).
+
+## Temuan uji ketahanan (Hari 15–16)
+
+| ID | Temuan | Perbaikan | Status |
+|---|---|---|---|
+| BL-07 | Catalog mati → `GET /api/v1/home-summary` membalas **500** (gateway mengambil harga dari data Catalog yang kosong, KeyError) | Rekomendasi ditampilkan tanpa harga bila Catalog mati; `degraded` memuat `catalog`; tes regresi | Selesai |
+| BL-08 | **Kegagalan merambat**: Catalog mati → Order membalas 503 yang wajar → circuit breaker gateway ke Order terbuka → `/orders/{id}/tracking` (tidak butuh Catalog) ikut gagal 503 | Order memberi header `X-Dependency-Unavailable: catalog`; `ServiceClient` tidak menghitung 503 bertanda itu sebagai kegagalan layanan; tes regresi | Selesai |

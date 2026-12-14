@@ -196,3 +196,13 @@ def test_soap_passthrough_is_public_and_raw(ctx):
     svcs["catalog"].down = "open"
     r = c.post("/soap/catalog/v1", data=b"<x/>")
     assert r.status_code == 503 and b"soap:Server" in r.data
+
+
+def test_home_summary_survives_catalog_down(ctx):
+    """Temuan chaos Tahap 3: dulu 500 (KeyError harga) saat Catalog mati."""
+    c, svcs = ctx
+    svcs["catalog"].down = "open"
+    r = c.get("/api/v1/home-summary")
+    d = r.get_json()
+    assert r.status_code == 200 and "catalog" in d["degraded"] and d["menu_by_category"] == {}
+    assert d["recommendations"] and all(x["price"] is None for x in d["recommendations"])

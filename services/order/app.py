@@ -25,6 +25,7 @@ from kalola_common import (ApiError, CircuitBreaker, CircuitOpenError, ServiceCl
                            UpstreamError, init_service, log)
 from kalola_common.storage import init_sqlite, open_sqlite
 from kalola_common.events import bus_from_env, make_event
+from kalola_common.resilience import DEPENDENCY_HEADER
 from kalola_common.observability import current_trace_id, set_thread_trace_id
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -212,7 +213,7 @@ def create_app(config=None):
             cancel(conn, order_id, "CATALOG_UNAVAILABLE")
             return jsonify({"error": {"code": "CATALOG_UNAVAILABLE", "message": str(exc),
                                       "trace_id": current_trace_id()},
-                            "order": order_dict(conn, order_id)}), 503
+                            "order": order_dict(conn, order_id)}), 503, {DEPENDENCY_HEADER: "catalog"}
         if r.status_code >= 400:
             err = (r.json() or {}).get("error", {})
             cancel(conn, order_id, err.get("code", "RESERVATION_REJECTED"))

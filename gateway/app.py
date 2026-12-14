@@ -187,9 +187,12 @@ def create_app(config=None):
         if err:
             degraded["recommendation"] = err
         available = {m["menu_id"]: m for m in (menu_data or {}).get("items", []) if m["available"]}
-        if rec_data:
+        if rec_data and menu_data:
             recs = [r | {"price": available[r["menu_id"]]["price"]} for r in rec_data["items"]
-                    if not menu_data or r["menu_id"] in available][:4]
+                    if r["menu_id"] in available][:4]
+            rec_source = f"model {rec_data['model_version']}"
+        elif rec_data:  # Catalog mati: rekomendasi tetap tampil tanpa harga & cek stok
+            recs = [r | {"price": None} for r in rec_data["items"]][:4]
             rec_source = f"model {rec_data['model_version']}"
         else:  # fallback: menu murah yang tersedia, tanpa klaim "AI"
             recs = [{"menu_id": m["menu_id"], "name": m["name"], "price": m["price"],

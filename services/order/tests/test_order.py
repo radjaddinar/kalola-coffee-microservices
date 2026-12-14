@@ -115,6 +115,7 @@ def test_catalog_down_returns_503_and_cancels(ctx):
     catalog.down = True
     r = create(c)
     assert r.status_code == 503 and r.get_json()["order"]["failure_reason"] == "CATALOG_UNAVAILABLE"
+    assert r.headers["X-Dependency-Unavailable"] == "catalog"  # gateway tidak menganggap Order rusak
     assert payment.calls == []
 
 
