@@ -1,7 +1,7 @@
 """Skenario demo ujung ke ujung lewat gateway (dipakai untuk demo Checkpoint 2).
 
 Pemakaian:
-  python scripts/demo_e2e.py                 # skenario normal (1-6)
+  python scripts/demo_e2e.py                 # skenario normal (1-7, termasuk SOAP)
   python scripts/demo_e2e.py --payment-down  # jalankan SETELAH: docker compose stop payment
   python scripts/demo_e2e.py --reco-down     # jalankan SETELAH: docker compose stop recommendation
 
@@ -103,11 +103,24 @@ def normal():
     r = S.post(f"{GW}/api/v1/orders", headers={**cust, "X-User-Role": "admin"},
                json={"items": [{"menu_id": "M-001", "quantity": 1}]})
     check("header X-User-Role palsu diabaikan", r.status_code == 201 and r.json()["customer_id"] != "admin")
+    soap_check()
+
+
+def soap_check():
+    print("\n7) Adaptor SOAP/WSDL (bonus) lewat gateway")
+    r = S.get(f"{GW}/soap/catalog/v1?wsdl")
+    check("WSDL tersedia", r.status_code == 200 and "CheckAvailability" in r.text)
+    env = ('<?xml version="1.0"?><soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/" '
+           'xmlns:k="urn:kalola:catalog:v1"><soap:Body><k:GetMenuItem><k:menuId>M-014</k:menuId>'
+           '</k:GetMenuItem></soap:Body></soap:Envelope>')
+    r = S.post(f"{GW}/soap/catalog/v1", data=env, headers={"Content-Type": "text/xml",
+                                                           "SOAPAction": "urn:kalola:catalog:v1#GetMenuItem"})
+    check("GetMenuItem M-014 -> Spicy Gyu-don", r.status_code == 200 and "Spicy Gyu-don" in r.text)
 
 
 def payment_down():
     cust = login("customer")
-    print("\n7) Payment mati: Saga memberi kompensasi, circuit breaker terbuka")
+    print("\n8) Payment mati: Saga memberi kompensasi, circuit breaker terbuka")
     s0 = stock("M-009")
     for i in range(4):
         t0 = time.time()
@@ -124,7 +137,7 @@ def payment_down():
 
 
 def reco_down():
-    print("\n8) Recommendation mati: gateway memakai fallback")
+    print("\n9) Recommendation mati: gateway memakai fallback")
     t0 = time.time()
     hs = S.get(f"{GW}/api/v1/home-summary").json()
     check("recommendation_source = fallback", hs["recommendation_source"] == "fallback",

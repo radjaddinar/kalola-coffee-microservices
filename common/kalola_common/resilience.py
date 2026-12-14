@@ -95,7 +95,7 @@ class ServiceClient:
             h.update(extra)
         return h
 
-    def request(self, method, path, *, json=None, params=None, headers=None, retry=True):
+    def request(self, method, path, *, json=None, params=None, headers=None, retry=True, data=None):
         if not self.breaker.allow():
             self._metric("circuit_breaker_rejected_total")
             raise CircuitOpenError(f"circuit {self.name} OPEN")
@@ -103,7 +103,7 @@ class ServiceClient:
         last_exc = None
         for attempt in range(1, attempts + 1):
             try:
-                resp = self.session.request(method, self.base_url + path, json=json, params=params,
+                resp = self.session.request(method, self.base_url + path, json=json, params=params, data=data,
                                             headers=self._headers(headers), timeout=self.timeout)
                 if resp.status_code >= 500:
                     raise UpstreamError(self.name, f"HTTP {resp.status_code}", resp.status_code)

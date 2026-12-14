@@ -13,6 +13,7 @@ from flask import Flask, g, jsonify, request
 
 from kalola_common import ApiError, init_service
 from kalola_common.storage import init_sqlite, open_sqlite
+from soap_adapter import register_soap
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCHEMA = """
@@ -69,7 +70,7 @@ def create_app(config=None):
         return {"database": "UP"}
 
     init_db()
-    init_service(app, "catalog", health_check=health)
+    _logger, metrics = init_service(app, "catalog", health_check=health)
 
     def item_dict(r):
         return {"menu_id": r["id"], "name": r["name"], "category": r["category"], "price": r["price"],
@@ -87,6 +88,8 @@ def create_app(config=None):
                 "items": [{"menu_id": i["menu_id"], "name": i["name"], "quantity": i["quantity"],
                            "unit_price": i["unit_price"], "subtotal": i["quantity"] * i["unit_price"]}
                           for i in items]}
+
+    register_soap(app, db, item_dict, metrics)  # adaptor SOAP/WSDL (bonus)
 
     # ------------------------------------------------------------- menu
     @app.get("/catalog/v1/menu")

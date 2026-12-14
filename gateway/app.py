@@ -9,12 +9,14 @@ import os
 import time
 
 import jwt
-from flask import Flask, g, jsonify, request
+from flask import Flask, Response, g, jsonify, request
 
 from kalola_common import ApiError, CircuitBreaker, CircuitOpenError, ServiceClient, UpstreamError, init_service
 
 PUBLIC = {("GET", "/api/v1/menu"), ("GET", "/api/v1/menu/<menu_id>"), ("GET", "/api/v1/categories"),
-          ("POST", "/api/v1/auth/token"), ("GET", "/api/v1/home-summary")}
+          ("POST", "/api/v1/auth/token"), ("GET", "/api/v1/home-summary"),
+          ("GET", "/soap/catalog/v1"), ("POST", "/soap/catalog/v1")}  # SOAP: baca katalog saja
+SOAP_PUBLIC_PATH = "/soap/catalog/v1"
 
 
 def parse_users(raw):
@@ -152,6 +154,25 @@ def create_app(config=None):
     @app.get("/api/v1/recommendations")
     def recommendations():
         return forward("recommendation", "GET", "/recommendations/v1/menu", params=request.args.to_dict())
+
+    # ------------------------------------------------- adaptor SOAP (bonus)
+    @app.route(SOAP_PUBLIC_PATH, methods=["GET", "POST"])
+    def soap_catalog():
+        """Meneruskan SOAP/WSDL ke Catalog apa adanya (gateway tidak mengurai XML)."""
+        headers = {"X-Public-Base-Url": request.host_url, "X-Public-Path": SOAP_PUBLIC_PATH,
+                   "Content-Type": request.headers.get("Content-Type", "text/xml; charset=utf-8")}
+        if request.headers.get("SOAPAction"):
+            headers["SOAPAction"] = request.headers["SOAPAction"]
+        try:
+            r = svc["catalog"].request(request.method, "/catalog/soap/v1", headers=headers,
+                                       data=request.get_data() if request.method == "POST" else None,
+                                       retry=request.method == "GET")
+        except (CircuitOpenError, UpstreamError):
+            return Response('<?xml version="1.0"?><soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/'
+                            'envelope/"><soap:Body><soap:Fault><faultcode>soap:Server</faultcode><faultstring>'
+                            'Catalog sementara tidak tersedia</faultstring></soap:Fault></soap:Body></soap:Envelope>',
+                            status=503, mimetype="text/xml")
+        return Response(r.content, status=r.status_code, mimetype="text/xml")
 
     # ---------------------------------------------------- endpoint komposit
     @app.get("/api/v1/home-summary")
