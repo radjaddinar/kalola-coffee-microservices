@@ -27,10 +27,10 @@ def make_event(event_type, data, source):
 
 
 class RedisEventBus:
-    def __init__(self, url, stream=STREAM):
+    def __init__(self, url, stream=STREAM, client=None):
         import redis  # impor di sini agar tes tanpa Redis tetap jalan
-        self.client = redis.Redis.from_url(url, decode_responses=True,
-                                           socket_timeout=5, socket_connect_timeout=2)
+        self.client = client or redis.Redis.from_url(url, decode_responses=True,
+                                                     socket_timeout=5, socket_connect_timeout=2)
         self.stream = stream
 
     def publish(self, event):

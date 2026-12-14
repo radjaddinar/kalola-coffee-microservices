@@ -39,3 +39,21 @@ def test_list_requires_order_id(app):
     c = app.test_client()
     assert c.get("/notifications/v1/notifications", headers=H).status_code == 400
     assert c.get("/health").get_json()["checks"]["database"] == "UP"
+
+
+def test_redis_consumer_group_acks_after_store(app):
+    """Event dari Redis Streams diproses sekali, di-ack, dan tidak dibaca ulang."""
+    fakeredis = pytest.importorskip("fakeredis")
+    from kalola_common.events import RedisEventBus
+    bus = RedisEventBus("redis://fake", client=fakeredis.FakeRedis(decode_responses=True))
+    bus.ensure_group("notification")
+    bus.ensure_group("notification")  # BUSYGROUP diabaikan
+    ev = make_event("OrderConfirmed", {"order_id": "O-9"}, "order")
+    bus.publish(ev)
+    bus.publish(ev)  # dikirim ulang (at-least-once)
+    consume = app.extensions["consume_once"]
+    assert consume(bus, "c1", block_ms=10) == 2
+    assert consume(bus, "c1", block_ms=10) == 0  # sudah di-ack
+    assert bus.client.xpending("kalola.events", "notification")["pending"] == 0
+    items = app.test_client().get("/notifications/v1/notifications?order_id=O-9", headers=H).get_json()["items"]
+    assert len(items) == 1  # idempoten walau event terkirim dua kali

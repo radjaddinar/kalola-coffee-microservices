@@ -12,7 +12,13 @@ export CATALOG_URL=http://localhost:5001 ORDER_URL=http://localhost:5002 PAYMENT
        NOTIFICATION_URL=http://localhost:5004 RECOMMENDATION_URL=http://localhost:5005
 
 start_svc() { # nama dir port
-  (cd "$ROOT/$2"; PORT=$3 nohup python3 app.py >"$RUN/$1.log" 2>&1 & echo $! >"$RUN/$1.pid")
+  # gunicorn seperti di Docker (1 worker, 8 thread); fallback ke server Flask bila tidak ada
+  if command -v gunicorn >/dev/null 2>&1; then
+    (cd "$ROOT/$2"; nohup gunicorn --bind 0.0.0.0:$3 --workers 1 --threads 8 --timeout 30 "app:create_app()" \
+      >"$RUN/$1.log" 2>&1 & echo $! >"$RUN/$1.pid")
+  else
+    (cd "$ROOT/$2"; PORT=$3 nohup python3 app.py >"$RUN/$1.log" 2>&1 & echo $! >"$RUN/$1.pid")
+  fi
 }
 
 case "${1:-start}" in

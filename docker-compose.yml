@@ -1,7 +1,7 @@
 # Kalola Coffee - prototipe microservices
 # Jalankan:  cp .env.example .env   (sekali, lalu isi rahasia)
 #            docker compose up --build
-# Satu-satunya port yang dibuka ke host adalah gateway (8080).
+# Satu-satunya port yang dibuka ke host adalah gateway (bawaan 8080, ubah dengan GATEWAY_PORT).
 
 # Least privilege: TIDAK memakai env_file untuk semua layanan. Setiap layanan
 # hanya menerima variabel yang ia butuhkan (JWT_SECRET & akun demo hanya ke gateway).
@@ -37,6 +37,7 @@ services:
       <<: *common-env
       PAYMENT_MAX_AMOUNT: ${PAYMENT_MAX_AMOUNT:-1000000}
       PAYMENT_DELAY_MS: ${PAYMENT_DELAY_MS:-0}
+      START_WORKERS: "1"
     volumes: [payment-data:/app/data]
     depends_on:
       redis: { condition: service_healthy }
@@ -85,7 +86,8 @@ services:
       PAYMENT_URL: http://payment:5003
       NOTIFICATION_URL: http://notification:5004
       RECOMMENDATION_URL: http://recommendation:5005
-    ports: ["8080:8080"]
+    # port di laptop bisa diganti lewat GATEWAY_PORT bila 8080 sudah dipakai program lain
+    ports: ["${GATEWAY_PORT:-8080}:8080"]
     depends_on: [catalog, order, payment, notification, recommendation]
 
 networks:

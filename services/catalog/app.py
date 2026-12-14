@@ -12,6 +12,7 @@ from datetime import datetime, timezone
 from flask import Flask, g, jsonify, request
 
 from kalola_common import ApiError, init_service
+from kalola_common.storage import init_sqlite, open_sqlite
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCHEMA = """
@@ -43,8 +44,7 @@ def create_app(config=None):
 
     def db():
         if "db" not in g:
-            g.db = sqlite3.connect(app.config["DB_PATH"], timeout=10, isolation_level=None)
-            g.db.row_factory = sqlite3.Row
+            g.db = open_sqlite(app.config["DB_PATH"])
         return g.db
 
     @app.teardown_appcontext
@@ -54,9 +54,8 @@ def create_app(config=None):
             conn.close()
 
     def init_db():
-        os.makedirs(os.path.dirname(app.config["DB_PATH"]) or ".", exist_ok=True)
+        init_sqlite(app.config["DB_PATH"], SCHEMA)
         conn = sqlite3.connect(app.config["DB_PATH"])
-        conn.executescript(SCHEMA)
         if conn.execute("SELECT COUNT(*) FROM menu_items").fetchone()[0] == 0:
             with open(app.config["SEED_FILE"], encoding="utf-8") as f:
                 for it in json.load(f)["items"]:

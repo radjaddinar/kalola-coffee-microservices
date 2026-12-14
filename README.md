@@ -39,6 +39,16 @@ pip install -r requirements-dev.txt   # butuh redis-server terpasang
 ./scripts/run_local.sh start          # ./scripts/run_local.sh stop
 ```
 
+## Jika ada masalah
+
+| Gejala | Penyebab & solusi |
+|---|---|
+| `Cannot connect to the Docker daemon` | Docker Desktop belum dibuka. Buka dan tunggu sampai "Engine running". |
+| `port is already allocated` / `localhost:8080` menampilkan aplikasi lain | Port 8080 dipakai program lain. Matikan program itu (`docker ps` lalu `docker stop <nama>`), atau isi `GATEWAY_PORT=8081` di `.env` dan jalankan skrip dengan `GATEWAY_URL=http://localhost:8081`. |
+| `JWT_SECRET wajib diisi` | Berkas `.env` belum dibuat dari `.env.example`. |
+| Layanan tidak kunjung `healthy` | Lihat penyebabnya: `docker compose logs <layanan>`. |
+| Stok habis setelah beberapa kali demo | Kosongkan data: `docker compose down -v && docker compose up -d`. |
+
 ## Mencoba API
 
 ```bash
