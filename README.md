@@ -13,7 +13,7 @@ Tugas UAS *Inovasi Solusi Teknologi berbasis AI* (IF2578603), Tahap 1–2.
 | Laporan akhir (PDF) | [`docs/tahap3/Laporan_Akhir_Kalola_Coffee_Microservices.pdf`](docs/tahap3/Laporan_Akhir_Kalola_Coffee_Microservices.pdf) |
 | Digital storytelling (Sway) | https://sway.cloud.microsoft/nqVyMNQwMg7ueSPh |
 | Slide presentasi | [PowerPoint (OneDrive UAJY)](https://studentsuajyac-my.sharepoint.com/:p:/g/personal/230712321_students_uajy_ac_id/IQDgFVxZWG0wQ58d8mQSFVxXAdxVUBFAzFj_RY672HCjvzY?e=kkkVhj) |
-| Video demo (≤ 5 menit) | menyusul |
+| Video presentasi | https://youtu.be/IysMy7LAtJ8 |
 | Log kontribusi & penilaian sejawat | Lampiran F laporan akhir |
 | Hasil evaluasi Tahap 3 | [`docs/tahap3/hasil-evaluasi.md`](docs/tahap3/hasil-evaluasi.md) · [`docs/tahap3/backlog.md`](docs/tahap3/backlog.md) |
 
