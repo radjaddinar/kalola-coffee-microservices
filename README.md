@@ -5,6 +5,18 @@ Tugas UAS *Inovasi Solusi Teknologi berbasis AI* (IF2578603), Tahap 1–2.
 
 > Harga, stok, dan data pesanan untuk model AI adalah **data contoh/sintetis**. Payment hanya **simulasi**.
 
+## Paket akhir (UAS3)
+
+| Butir | Tautan / berkas |
+| --- | --- |
+| Repositori | branch `main` (pekerjaan Tahap 3 lewat PR #1) |
+| Laporan akhir (PDF) | [`docs/tahap3/Laporan_Akhir_Kalola_Coffee_Microservices.pdf`](docs/tahap3/Laporan_Akhir_Kalola_Coffee_Microservices.pdf) |
+| Digital storytelling (Sway) | https://sway.cloud.microsoft/nqVyMNQwMg7ueSPh |
+| Slide presentasi | [PowerPoint (OneDrive UAJY)](https://studentsuajyac-my.sharepoint.com/:p:/g/personal/230712321_students_uajy_ac_id/IQDgFVxZWG0wQ58d8mQSFVxXAdxVUBFAzFj_RY672HCjvzY?e=kkkVhj) |
+| Video demo (≤ 5 menit) | menyusul |
+| Log kontribusi & penilaian sejawat | Lampiran F laporan akhir |
+| Hasil evaluasi Tahap 3 | [`docs/tahap3/hasil-evaluasi.md`](docs/tahap3/hasil-evaluasi.md) · [`docs/tahap3/backlog.md`](docs/tahap3/backlog.md) |
+
 ## Arsitektur
 
 ```
@@ -76,7 +88,7 @@ Skema event: `docs/events.md`. Keputusan arsitektur: `docs/adr/`.
 |---|---|
 | `./scripts/test_all.sh` | pytest per layanan + cakupan (laporan di `reports/`) |
 | `python scripts/validate_openapi.py` | validasi OpenAPI + deteksi drift kontrak vs kode |
-| `python scripts/demo_e2e.py` | 16 pemeriksaan ujung ke ujung lewat gateway |
+| `python scripts/demo_e2e.py` | 18 pemeriksaan ujung ke ujung lewat gateway (termasuk SOAP) |
 | `docker compose stop payment && python scripts/demo_e2e.py --payment-down` | Saga + circuit breaker saat Payment mati |
 | `docker compose stop recommendation && python scripts/demo_e2e.py --reco-down` | fallback rekomendasi |
 | `docker compose logs \| grep <trace_id>` | menelusuri satu permintaan lintas layanan |
