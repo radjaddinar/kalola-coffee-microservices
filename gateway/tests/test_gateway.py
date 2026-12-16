@@ -173,3 +173,36 @@ def test_other_routes_forwarded(ctx):
     for p in ("/catalog/v1/categories", "/catalog/v1/menu/M-001", "/orders/v1/orders/ORD-1/cancel",
               "/recommendations/v1/menu"):
         assert p in paths
+
+
+def test_soap_passthrough_is_public_and_raw(ctx):
+    c, svcs = ctx
+    svcs["catalog"].routes[("POST", "/catalog/soap/v1")] = (200, None)
+    svcs["catalog"].routes[("GET", "/catalog/soap/v1")] = (200, None)
+    orig = svcs["catalog"].request
+
+    def soap_request(method, path, headers=None, **kw):
+        r = orig(method, path, headers=headers, **kw)
+        r.content = b"<soap:Envelope/>"
+        return r
+    svcs["catalog"].request = soap_request
+    r = c.post("/soap/catalog/v1", data=b"<x/>", headers={"Content-Type": "text/xml", "SOAPAction": "a#b"})
+    sent = svcs["catalog"].calls[-1]
+    assert r.status_code == 200 and r.mimetype == "text/xml" and r.data == b"<soap:Envelope/>"
+    assert sent["data"] == b"<x/>" and sent["headers"]["SOAPAction"] == "a#b"
+    assert sent["headers"]["X-Public-Path"] == "/soap/catalog/v1"
+    assert c.get("/soap/catalog/v1?wsdl").status_code == 200  # publik, tanpa token
+    svcs["catalog"].request = orig
+    svcs["catalog"].down = "open"
+    r = c.post("/soap/catalog/v1", data=b"<x/>")
+    assert r.status_code == 503 and b"soap:Server" in r.data
+
+
+def test_home_summary_survives_catalog_down(ctx):
+    """Temuan chaos Tahap 3: dulu 500 (KeyError harga) saat Catalog mati."""
+    c, svcs = ctx
+    svcs["catalog"].down = "open"
+    r = c.get("/api/v1/home-summary")
+    d = r.get_json()
+    assert r.status_code == 200 and "catalog" in d["degraded"] and d["menu_by_category"] == {}
+    assert d["recommendations"] and all(x["price"] is None for x in d["recommendations"])

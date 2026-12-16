@@ -14,8 +14,6 @@ Kompensasi yang gagal (mis. Catalog sedang mati) dicatat dan di-retry.
 import json
 import logging
 import os
-import sqlite3
-from contextlib import closing
 import threading
 import time
 import uuid
@@ -25,7 +23,9 @@ from flask import Flask, g, jsonify, request
 
 from kalola_common import (ApiError, CircuitBreaker, CircuitOpenError, ServiceClient,
                            UpstreamError, init_service, log)
+from kalola_common.storage import init_sqlite, open_sqlite
 from kalola_common.events import bus_from_env, make_event
+from kalola_common.resilience import DEPENDENCY_HEADER
 from kalola_common.observability import current_trace_id, set_thread_trace_id
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -86,14 +86,10 @@ def create_app(config=None):
         breaker=CircuitBreaker("payment", 3, 15), internal_token=token, metrics=metrics))
     catalog, payment = app.config["CATALOG"], app.config["PAYMENT"]
 
-    os.makedirs(os.path.dirname(app.config["DB_PATH"]) or ".", exist_ok=True)
-    with closing(sqlite3.connect(app.config["DB_PATH"])) as c:
-        c.executescript(SCHEMA)
+    init_sqlite(app.config["DB_PATH"], SCHEMA)
 
     def _conn():
-        conn = sqlite3.connect(app.config["DB_PATH"], timeout=10, isolation_level=None)
-        conn.row_factory = sqlite3.Row
-        return conn
+        return open_sqlite(app.config["DB_PATH"])
 
     def db():
         if "db" not in g:
@@ -217,7 +213,7 @@ def create_app(config=None):
             cancel(conn, order_id, "CATALOG_UNAVAILABLE")
             return jsonify({"error": {"code": "CATALOG_UNAVAILABLE", "message": str(exc),
                                       "trace_id": current_trace_id()},
-                            "order": order_dict(conn, order_id)}), 503
+                            "order": order_dict(conn, order_id)}), 503, {DEPENDENCY_HEADER: "catalog"}
         if r.status_code >= 400:
             err = (r.json() or {}).get("error", {})
             cancel(conn, order_id, err.get("code", "RESERVATION_REJECTED"))

@@ -23,10 +23,15 @@ def load_app(rel, tmp):
     os.environ.setdefault("JWT_SECRET", "validate-only")
     for name in ("CATALOG", "ORDER", "PAYMENT", "NOTIFICATION"):
         os.environ[f"{name}_DB"] = os.path.join(tmp, f"{name.lower()}.db")
-    spec = importlib.util.spec_from_file_location(f"svc_{os.path.basename(rel)}", os.path.join(ROOT, rel, "app.py"))
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod.create_app()
+    svc_dir = os.path.join(ROOT, rel)
+    sys.path.insert(0, svc_dir)  # modul pendamping app.py (mis. soap_adapter)
+    try:
+        spec = importlib.util.spec_from_file_location(f"svc_{os.path.basename(rel)}", os.path.join(svc_dir, "app.py"))
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return mod.create_app()
+    finally:
+        sys.path.remove(svc_dir)
 
 
 def main():

@@ -131,6 +131,20 @@ paths:
       responses:
         "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/Reservation"}}}}
         "404": {$ref: "#/components/responses/Error"}
+  /catalog/soap/v1:
+    get:
+      summary: "Adaptor SOAP (bonus): ambil WSDL (juga dengan ?wsdl)"
+      description: Kontrak SOAP lengkap ada di WSDL ini. Operasi GetMenu, GetMenuItem, CheckAvailability (read-only).
+      responses:
+        "200": {description: Dokumen WSDL 1.1, content: {text/xml: {schema: {type: string}}}}
+    post:
+      summary: "Adaptor SOAP (bonus): panggil operasi SOAP 1.1 document/literal"
+      requestBody:
+        required: true
+        content: {text/xml: {schema: {type: string}}}
+      responses:
+        "200": {description: SOAP Envelope berisi respons operasi, content: {text/xml: {schema: {type: string}}}}
+        "500": {description: "SOAP Fault (masukan salah, menu tidak ada, XML berbahaya ditolak)", content: {text/xml: {schema: {type: string}}}}
 components:
   securitySchemes:
     internalToken: {type: apiKey, in: header, name: X-Internal-Token}

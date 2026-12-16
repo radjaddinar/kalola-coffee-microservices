@@ -11,7 +11,18 @@ def ctx(tmp_path):
     bus = InMemoryEventBus()
     app = create_app({"DB_PATH": str(tmp_path / "p.db"), "INTERNAL_TOKEN": "t", "EVENT_BUS": bus,
                       "MAX_AMOUNT": 500000})
-    return app.test_client(), bus
+    client = app.test_client()
+    relay = app.extensions["run_worker_once"]
+
+    class Bus:
+        """Membaca event setelah relay outbox dijalankan, seperti worker latar."""
+        fail = property(lambda self: bus.fail, lambda self, v: setattr(bus, "fail", v))
+
+        @property
+        def events(self):
+            relay()
+            return bus.events
+    return client, Bus()
 
 
 def pay(c, **body):
@@ -68,7 +79,10 @@ def test_lookup(ctx):
     assert c.get("/payments/v1/payments/PAY-X", headers=H).status_code == 404
 
 
-def test_broker_down_does_not_fail_payment(ctx):
+def test_broker_down_does_not_fail_payment_and_event_is_kept(ctx):
     c, bus = ctx
     bus.fail = True
     assert pay(c).get_json()["status"] == "SUCCESS"
+    assert bus.events == []  # relay gagal, event tetap di outbox
+    bus.fail = False
+    assert [e["event_type"] for e in bus.events] == ["PaymentSucceeded"]  # terkirim setelah broker pulih

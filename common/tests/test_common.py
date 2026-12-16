@@ -17,8 +17,9 @@ class Clock:
 
 
 class FakeResp:
-    def __init__(self, status):
+    def __init__(self, status, headers=None):
         self.status_code = status
+        self.headers = headers or {}
 
 
 class FakeSession:
@@ -31,6 +32,8 @@ class FakeSession:
         o = self.outcomes.pop(0)
         if isinstance(o, Exception):
             raise o
+        if isinstance(o, tuple):
+            return FakeResp(*o)
         return FakeResp(o)
 
 
@@ -171,3 +174,54 @@ def test_event_envelope_and_memory_bus():
     assert isinstance(bus, InMemoryEventBus)
     bus.publish(ev)
     assert bus.events == [ev] and bus.ping()
+
+
+# ------------------------------------------------------- storage & outbox (Tahap 3)
+def test_sqlite_uses_wal(tmp_path):
+    from kalola_common.storage import init_sqlite, open_sqlite
+    db = str(tmp_path / "x.db")
+    init_sqlite(db, "CREATE TABLE t (a INTEGER);")
+    conn = open_sqlite(db)
+    assert conn.execute("PRAGMA journal_mode").fetchone()[0] == "wal"
+    conn.close()
+
+
+def test_outbox_keeps_events_until_broker_recovers(tmp_path):
+    from kalola_common.outbox import OUTBOX_SCHEMA, add_event, relay_once
+    from kalola_common.storage import init_sqlite, open_sqlite
+    db = str(tmp_path / "o.db")
+    init_sqlite(db, OUTBOX_SCHEMA)
+    conn = open_sqlite(db)
+    bus = InMemoryEventBus()
+    add_event(conn, make_event("A", {}, "t"))
+    add_event(conn, make_event("B", {}, "t"))
+    bus.fail = True
+    assert relay_once(conn, bus) == 0
+    bus.fail = False
+    assert relay_once(conn, bus) == 2
+    assert [e["event_type"] for e in bus.events] == ["A", "B"]  # urutan terjaga
+    assert relay_once(conn, bus) == 0  # tidak dikirim ulang
+    conn.close()
+
+
+def test_redis_event_bus_roundtrip():
+    fakeredis = pytest.importorskip("fakeredis")
+    from kalola_common.events import RedisEventBus
+    bus = RedisEventBus("redis://fake", client=fakeredis.FakeRedis(decode_responses=True))
+    bus.ensure_group("g")
+    ev = make_event("OrderCreated", {"order_id": "O1"}, "order")
+    bus.publish(ev)
+    msgs = bus.read_group("g", "c", block_ms=10)
+    assert [m[1]["event_id"] for m in msgs] == [ev["event_id"]]
+    bus.ack("g", msgs[0][0])
+    assert bus.ping()
+
+
+def test_dependency_503_does_not_trip_breaker():
+    """503 karena layanan HULU mati diteruskan, tanpa retry & tanpa membuka breaker (temuan chaos)."""
+    dep = (503, {"X-Dependency-Unavailable": "catalog"})
+    c, s, _ = make_client([dep] * 5, retries=2,
+                          breaker=CircuitBreaker("svc", failure_threshold=2, reset_timeout=60))
+    for _ in range(5):
+        assert c.post("/orders").status_code == 503
+    assert len(s.calls) == 5 and c.breaker.state == "CLOSED"

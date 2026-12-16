@@ -123,6 +123,21 @@ paths:
                   recommendation_source: {type: string, example: model v1}
                   last_order: {type: object, nullable: true}
                   degraded: {type: object, additionalProperties: {type: string}}
+  /soap/catalog/v1:
+    get:
+      summary: "Adaptor SOAP Catalog (bonus): WSDL, publik -> Catalog"
+      security: []
+      responses: {"200": {description: Dokumen WSDL, content: {text/xml: {schema: {type: string}}}}}
+    post:
+      summary: "Adaptor SOAP Catalog (bonus): operasi SOAP 1.1, diteruskan apa adanya -> Catalog"
+      security: []
+      requestBody:
+        required: true
+        content: {text/xml: {schema: {type: string}}}
+      responses:
+        "200": {description: SOAP Envelope, content: {text/xml: {schema: {type: string}}}}
+        "500": {description: SOAP Fault, content: {text/xml: {schema: {type: string}}}}
+        "503": {description: "Catalog tidak tersedia (SOAP Fault soap:Server)", content: {text/xml: {schema: {type: string}}}}
   /api/v1/system/health:
     get:
       summary: Status kesehatan semua layanan dan circuit breaker (admin)

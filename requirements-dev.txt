@@ -8,4 +8,7 @@ pytest-cov==7.1.0
 flake8==7.5.0
 pyyaml==6.0.3
 openapi-spec-validator==0.9.0
+fakeredis==2.41.0
+defusedxml==0.7.1
+zeep==5.0.0
 -e ./common

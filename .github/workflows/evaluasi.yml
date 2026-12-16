@@ -1,0 +1,86 @@
+name: Evaluasi Tahap 3 (Docker)
+
+# Dijalankan manual dari tab Actions, atau otomatis saat ada push ke cabang tahap-3.
+# Mengukur waktu build/deploy, uji beban, dan uji ketahanan di Docker Compose sungguhan.
+on:
+  workflow_dispatch:
+  push:
+    branches: [tahap-3]
+
+jobs:
+  evaluasi:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install requests
+      - name: Siapkan .env (nilai acak)
+        run: |
+          cp .env.example .env
+          sed -i "s/^JWT_SECRET=.*/JWT_SECRET=$(openssl rand -hex 32)/" .env
+          sed -i "s/^INTERNAL_TOKEN=.*/INTERNAL_TOKEN=$(openssl rand -hex 16)/" .env
+          sed -i "s/^DEMO_USERS=.*/DEMO_USERS=pelanggan:$(openssl rand -hex 8):customer,admin:$(openssl rand -hex 8):admin/" .env
+          mkdir -p reports
+          echo "{\"runner_cpus\": $(nproc), \"runner_mem_gb\": $(free -g | awk '/Mem/{print $2}')}" > reports/runner.json
+
+      - name: "Ukur: build semua image dari nol"
+        run: |
+          docker pull -q python:3.12-slim && docker pull -q redis:7-alpine
+          s=$(date +%s.%N); docker compose build --no-cache --quiet; e=$(date +%s.%N)
+          echo "{\"build_all_cold_s\": $(echo "$e - $s" | bc)}" > reports/build-cold.json
+          docker images --format '{{.Repository}} {{.Size}}' | grep kalola > reports/image-sizes.txt || true
+          cat reports/build-cold.json reports/image-sizes.txt
+
+      - name: "Ukur: waktu nyala sampai semua healthy"
+        run: |
+          s=$(date +%s.%N); docker compose up -d --wait --wait-timeout 180; e=$(date +%s.%N)
+          echo "{\"startup_all_healthy_s\": $(echo "$e - $s" | bc)}" > reports/startup.json; cat reports/startup.json
+
+      - name: "Ukur: ubah satu layanan -> build & deploy ulang layanan itu saja vs semua"
+        run: |
+          echo "# perubahan uji $(date +%s)" >> services/recommendation/app.py
+          s=$(date +%s.%N); docker compose build --quiet recommendation; e=$(date +%s.%N)
+          one_build=$(echo "$e - $s" | bc)
+          s=$(date +%s.%N); docker compose up -d --no-deps --wait recommendation; e=$(date +%s.%N)
+          one_deploy=$(echo "$e - $s" | bc)
+          echo "# perubahan uji lagi $(date +%s)" >> common/kalola_common/__init__.py
+          s=$(date +%s.%N); docker compose build --quiet; e=$(date +%s.%N)
+          all_build=$(echo "$e - $s" | bc)
+          s=$(date +%s.%N); docker compose up -d --wait; e=$(date +%s.%N)
+          all_deploy=$(echo "$e - $s" | bc)
+          git checkout -- services/recommendation/app.py common/kalola_common/__init__.py
+          echo "{\"rebuild_one_service_s\": $one_build, \"redeploy_one_service_s\": $one_deploy, \"rebuild_all_after_shared_lib_change_s\": $all_build, \"redeploy_all_s\": $all_deploy}" > reports/rebuild.json
+          cat reports/rebuild.json
+
+      - name: Uji ujung ke ujung
+        run: python scripts/demo_e2e.py | tee reports/e2e.txt
+
+      - name: Uji beban dari gateway (3 kali)
+        run: |
+          for k in 1 2 3; do
+            docker compose down -v >/dev/null 2>&1; docker compose up -d --wait --wait-timeout 180
+            python scripts/load_test.py -n 500 -c 10 --orders 100 -o reports/load-docker-$k.json
+          done
+
+      - name: Uji ketahanan (chaos)
+        run: |
+          docker compose down -v >/dev/null 2>&1; docker compose up -d --wait --wait-timeout 180
+          python scripts/chaos_test.py --mode docker -o reports/chaos-docker.json | tee reports/chaos.txt
+
+      - name: Log bila gagal
+        if: failure()
+        run: docker compose logs --no-color | tail -300
+
+      - name: Unggah hasil evaluasi
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: evaluasi-tahap3
+          path: reports/
+
+      - name: Matikan
+        if: always()
+        run: docker compose down -v

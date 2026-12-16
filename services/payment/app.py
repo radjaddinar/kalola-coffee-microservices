@@ -5,19 +5,22 @@ Tidak memproses uang sungguhan. Aturan simulasi:
 - amount > PAYMENT_MAX_AMOUNT  -> FAILED (LIMIT_EXCEEDED)
 - selain itu                   -> SUCCESS
 PAYMENT_DELAY_MS menambah jeda buatan untuk mendemonstrasikan timeout.
+
+Event pembayaran ditulis lewat transactional outbox (sejak Tahap 3, BL-01)
+sehingga tidak hilang bila Redis sedang mati.
 """
-import logging
 import os
 import sqlite3
-from contextlib import closing
 import time
 import uuid
 from datetime import datetime, timezone
 
-from flask import Flask, current_app, g, jsonify, request
+from flask import Flask, g, jsonify, request
 
-from kalola_common import ApiError, init_service, log
+from kalola_common import ApiError, init_service
 from kalola_common.events import bus_from_env, make_event
+from kalola_common.outbox import OUTBOX_SCHEMA, add_event, relay_once, start_loop
+from kalola_common.storage import init_sqlite, open_sqlite
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCHEMA = """
@@ -40,16 +43,15 @@ def create_app(config=None):
         MAX_AMOUNT=int(os.getenv("PAYMENT_MAX_AMOUNT", "1000000")),
         DELAY_MS=int(os.getenv("PAYMENT_DELAY_MS", "0")),
         EVENT_BUS=bus_from_env(os.getenv("REDIS_URL", "memory")),
+        START_WORKERS=os.getenv("START_WORKERS", "0") == "1",
+        RELAY_INTERVAL=float(os.getenv("RELAY_INTERVAL", "2")),
     )
     app.config.update(config or {})
-    os.makedirs(os.path.dirname(app.config["DB_PATH"]) or ".", exist_ok=True)
-    with closing(sqlite3.connect(app.config["DB_PATH"])) as c:
-        c.executescript(SCHEMA)
+    init_sqlite(app.config["DB_PATH"], SCHEMA + OUTBOX_SCHEMA)
 
     def db():
         if "db" not in g:
-            g.db = sqlite3.connect(app.config["DB_PATH"], timeout=10, isolation_level=None)
-            g.db.row_factory = sqlite3.Row
+            g.db = open_sqlite(app.config["DB_PATH"])
         return g.db
 
     @app.teardown_appcontext
@@ -61,13 +63,20 @@ def create_app(config=None):
     logger, metrics = init_service(app, "payment",
                                    health_check=lambda: {"database": "UP" if db().execute("SELECT 1") else "DOWN"})
 
-    def publish(event_type, data):
+    def publish(conn, event_type, data):
+        """Tulis event ke outbox; dipanggil di dalam transaksi yang sama dengan perubahan data."""
+        add_event(conn, make_event(event_type, data, "payment"))
+
+    def run_worker_once():
+        conn = open_sqlite(app.config["DB_PATH"])
         try:
-            current_app.config["EVENT_BUS"].publish(make_event(event_type, data, "payment"))
-        except Exception as exc:
-            # Event bersifat informatif bagi Notifikasi; kegagalan broker tidak
-            # boleh menggagalkan pembayaran. Dicatat untuk ditelusuri.
-            log(logger, logging.ERROR, "event publish failed", event_type=event_type, error=str(exc))
+            return relay_once(conn, app.config["EVENT_BUS"], logger, metrics)
+        finally:
+            conn.close()
+
+    app.extensions["run_worker_once"] = run_worker_once
+    if app.config["START_WORKERS"]:
+        start_loop(run_worker_once, app.config["RELAY_INTERVAL"], logger)
 
     def as_dict(r):
         return {k: r[k] for k in ("order_id", "amount", "method", "status", "reason",
@@ -91,11 +100,20 @@ def create_app(config=None):
         else:
             status, reason = "SUCCESS", None
         pid = f"PAY-{uuid.uuid4().hex[:10].upper()}"
-        db().execute("INSERT INTO payments VALUES (?,?,?,?,?,?,?,?)",
-                     (pid, order_id, amount, body.get("method", "SIMULATED"), status, reason, now(), now()))
+        conn = db()
+        conn.execute("BEGIN IMMEDIATE")
+        try:
+            conn.execute("INSERT INTO payments VALUES (?,?,?,?,?,?,?,?)",
+                         (pid, order_id, amount, body.get("method", "SIMULATED"), status, reason, now(), now()))
+            publish(conn, "PaymentSucceeded" if status == "SUCCESS" else "PaymentFailed",
+                    {"order_id": order_id, "payment_id": pid, "amount": amount, "reason": reason})
+            conn.execute("COMMIT")
+        except sqlite3.IntegrityError:
+            # permintaan kembar untuk order_id yang sama datang bersamaan: kembalikan yang sudah ada
+            conn.execute("ROLLBACK")
+            existing = conn.execute("SELECT * FROM payments WHERE order_id=?", (order_id,)).fetchone()
+            return jsonify(as_dict(existing)), 200
         metrics.inc("payments_total", status=status)
-        publish("PaymentSucceeded" if status == "SUCCESS" else "PaymentFailed",
-                {"order_id": order_id, "payment_id": pid, "amount": amount, "reason": reason})
         row = db().execute("SELECT * FROM payments WHERE id=?", (pid,)).fetchone()
         return jsonify(as_dict(row)), 201
 
@@ -125,9 +143,12 @@ def create_app(config=None):
         if r["status"] != "SUCCESS":
             raise ApiError(409, "INVALID_STATE", f"Pembayaran berstatus {r['status']} tidak dapat direfund")
         reason = (request.get_json(silent=True) or {}).get("reason", "ORDER_CANCELLED")
-        db().execute("UPDATE payments SET status='REFUNDED', reason=?, updated_at=? WHERE id=?",
+        conn = db()
+        conn.execute("BEGIN IMMEDIATE")
+        conn.execute("UPDATE payments SET status='REFUNDED', reason=?, updated_at=? WHERE id=?",
                      (reason, now(), pid))
-        publish("PaymentRefunded", {"order_id": r["order_id"], "payment_id": pid, "amount": r["amount"]})
+        publish(conn, "PaymentRefunded", {"order_id": r["order_id"], "payment_id": pid, "amount": r["amount"]})
+        conn.execute("COMMIT")
         return jsonify(as_dict(db().execute("SELECT * FROM payments WHERE id=?", (pid,)).fetchone()))
 
     return app

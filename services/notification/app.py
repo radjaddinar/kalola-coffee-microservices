@@ -4,8 +4,6 @@ sudah diproses tidak diproses ulang walaupun dikirim lagi."""
 import logging
 import os
 import socket
-import sqlite3
-from contextlib import closing
 import threading
 import time
 from datetime import datetime, timezone
@@ -13,6 +11,7 @@ from datetime import datetime, timezone
 from flask import Flask, jsonify, request
 
 from kalola_common import ApiError, init_service, log
+from kalola_common.storage import init_sqlite, open_sqlite
 from kalola_common.events import bus_from_env
 from kalola_common.observability import set_thread_trace_id
 
@@ -57,15 +56,11 @@ def create_app(config=None):
         START_WORKERS=os.getenv("START_WORKERS", "0") == "1",
     )
     app.config.update(config or {})
-    os.makedirs(os.path.dirname(app.config["DB_PATH"]) or ".", exist_ok=True)
-    with closing(sqlite3.connect(app.config["DB_PATH"])) as c:
-        c.executescript(SCHEMA)
+    init_sqlite(app.config["DB_PATH"], SCHEMA)
     state = {"consumer": "idle", "last_error": None}
 
     def _conn():
-        conn = sqlite3.connect(app.config["DB_PATH"], timeout=10, isolation_level=None)
-        conn.row_factory = sqlite3.Row
-        return conn
+        return open_sqlite(app.config["DB_PATH"])
 
     def health():
         return {"database": "UP", "consumer": "UP" if state["consumer"] in ("running", "idle") else "DOWN"}
@@ -102,6 +97,17 @@ def create_app(config=None):
 
     app.extensions["handle_event"] = handle_event
 
+    def consume_once(bus, consumer, block_ms=2000):
+        """Baca satu batch dari stream; ack hanya setelah notifikasi tersimpan."""
+        n = 0
+        for msg_id, event in bus.read_group(GROUP, consumer, block_ms=block_ms):
+            handle_event(event)
+            bus.ack(GROUP, msg_id)
+            n += 1
+        return n
+
+    app.extensions["consume_once"] = consume_once
+
     def consume_forever():
         consumer = socket.gethostname()
         while True:
@@ -110,9 +116,7 @@ def create_app(config=None):
                 bus.ensure_group(GROUP)
                 state["consumer"] = "running"
                 while True:
-                    for msg_id, event in bus.read_group(GROUP, consumer):
-                        handle_event(event)
-                        bus.ack(GROUP, msg_id)
+                    consume_once(bus, consumer)
             except Exception as exc:
                 state.update(consumer="reconnecting", last_error=str(exc))
                 log(logger, logging.WARNING, "consumer error, retrying in 3s", error=str(exc))
